@@ -253,6 +253,7 @@ var editable = map[string]fieldRule{
 	"ai_image":       {kind: "bool"},
 	"panel_mode":     {kind: "enum", enum: []string{"", "list"}},
 	"panel_admins":   {kind: "string", max: 2000},
+	"require_chat":   {kind: "string", max: 100}, // 取笔记前必须加入的频道 / 群：@用户名或 -100 开头的 ID，空表示不限
 }
 
 // validate 校验面板提交的字段，返回可直接写库的 map
@@ -334,6 +335,13 @@ func (a *api) patchGroup(c *gin.Context) {
 	if err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
 		return
+	}
+	if v, ok := fields["require_chat"].(string); ok {
+		if v = strings.TrimSpace(v); v != "" && !requireChatRe.MatchString(v) {
+			fail(c, http.StatusBadRequest, "必须加入的频道请填 @用户名 或 -100 开头的数字 ID")
+			return
+		}
+		fields["require_chat"] = v
 	}
 	if t, _ := fields["captcha_type"].(string); t == model.CaptchaWeb && !a.g.Info()["captcha"].(bool) {
 		fail(c, http.StatusBadRequest, "网页验证需要配置 captcha 和 web.public_url；图片验证码、算术题、点表情、点按钮不需要")

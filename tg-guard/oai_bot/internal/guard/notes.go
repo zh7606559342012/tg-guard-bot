@@ -146,6 +146,23 @@ func (g *Guard) deliverNote(ctx context.Context, user *models.User, n *model.Not
 		g.tg.Notify(ctx, user.ID, "这条笔记只有群成员能查看。", nil, 0)
 		return
 	}
+	// 强制关注：群设置了 require_chat 时，取笔记前必须同时是目标频道 / 群的成员
+	// （查不到群配置时按未设置处理；目标群成员查询失败按未加入处理，与抽奖的 lotteryEligible 一致）
+	if grp, err := g.st.Group(n.GroupID, ""); err == nil && grp != nil {
+		if rc := strings.TrimSpace(grp.RequireChat); rc != "" {
+			var chat any = rc
+			if id, err := strconv.ParseInt(rc, 10, 64); err == nil {
+				chat = id
+			} else if !strings.HasPrefix(rc, "@") {
+				chat = "@" + rc
+			}
+			cm, err := g.tg.GetChatMember(ctx, &tgbot.GetChatMemberParams{ChatID: chat, UserID: user.ID})
+			if err != nil || cm == nil || !isIn(*cm) {
+				g.tg.Notify(ctx, user.ID, fmt.Sprintf("查看这条笔记需要先加入 %s，加入后再来取。", requireChatLabel(rc)), nil, 0)
+				return
+			}
+		}
+	}
 	if g.sendContent(ctx, user.ID, 0, n.Content, 0) == nil {
 		g.tg.Notify(ctx, user.ID, "笔记发送失败，请稍后再试。", nil, 0)
 		return

@@ -137,6 +137,9 @@ type Group struct {
 	// 谁能在 Telegram 私聊里管理这个群：空 = 所有有封禁权限的管理员；list = 只有 PanelAdmins 里的人（机器人主人总是可以）
 	PanelMode   string `json:"panel_mode"`
 	PanelAdmins string `json:"panel_admins"` // 空格分隔的用户 ID
+
+	// RequireChat 取笔记前必须同时是这个频道 / 群的成员（@用户名或 -100 开头的 ID），空表示不限
+	RequireChat string `json:"require_chat"`
 }
 
 // Member 某人在某群的状态
